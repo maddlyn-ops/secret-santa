@@ -409,6 +409,11 @@
     }, think);
   });
 
+  // Remise à zéro de l'appareil pour l'organisatrice : ajouter ?reset=lutin à l'adresse.
+  if (new URLSearchParams(location.search).get("reset") === "lutin") {
+    try { localStorage.removeItem(LOCK); } catch (e) {}
+    history.replaceState(null, "", location.pathname);
+  }
   applyLock();
 
   // Etincelles
