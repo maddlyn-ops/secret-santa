@@ -95,6 +95,9 @@
   .names button:hover, .names button:focus-visible { padding-left: 10px; color: var(--gold); outline: none; }
   .names button:hover::after, .names button:focus-visible::after { transform: translateX(4px); }
   .names button:active { padding-left: 14px; }
+  .names button:disabled { color: rgba(255, 248, 234, .28); cursor: not-allowed; padding-left: 2px; }
+  .names button:disabled::after { content: "🔒"; font-size: 15px; opacity: .55; transform: none; }
+  .locked-note { margin-top: 14px; color: var(--cream-dim); font-size: 14px; line-height: 1.45; }
 
   /* Tirage */
   .top { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
@@ -213,6 +216,7 @@
     <div class="who">
       <p class="who-label">Qui es-tu ?</p>
       <ul class="names" id="names"></ul>
+      <p class="locked-note" id="locked-note" hidden></p>
     </div>
   </section>
 
@@ -306,6 +310,25 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let me = null, timers = [];
 
+  // Verrou : une fois le tirage lancé, cet appareil reste associé à ce prénom.
+  const LOCK = "secret-santa-2026:moi";
+  const getLock = () => {
+    try {
+      const v = localStorage.getItem(LOCK);
+      return PEOPLE.includes(v) ? v : null;
+    } catch (e) { return null; }
+  };
+  const setLock = (name) => { try { localStorage.setItem(LOCK, name); } catch (e) {} };
+  const applyLock = () => {
+    const mine = getLock();
+    document.querySelectorAll("#names button").forEach((b) => {
+      b.disabled = !!mine && b.textContent !== mine;
+    });
+    const note = $("locked-note");
+    note.hidden = !mine;
+    if (mine) note.textContent = "Cet appareil a déjà tiré pour " + mine + ". Les autres tirages restent secrets.";
+  };
+
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const clearAll = () => { timers.forEach(clearTimeout); timers = []; };
 
@@ -323,7 +346,8 @@
     $("go").disabled = false;
     $("done").hidden = true;
     $("hush").hidden = true;
-    $("back").hidden = false;
+    $("back").hidden = !!getLock();
+    applyLock();
   };
 
   // Accueil
@@ -332,6 +356,8 @@
     const b = document.createElement("button");
     b.textContent = name;
     b.addEventListener("click", () => {
+      const mine = getLock();
+      if (mine && mine !== name) return;
       me = name;
       reset();
       $("cap-eyebrow").textContent = "Bonjour " + name;
@@ -346,6 +372,9 @@
   $("done").addEventListener("click", () => { reset(); show("home"); });
 
   $("go").addEventListener("click", () => {
+    const mine = getLock();
+    if (mine && mine !== me) { reset(); show("home"); return; }
+    setLock(me);
     $("go").disabled = true;
     $("go").hidden = true;
     $("back").hidden = true;
@@ -379,6 +408,8 @@
       }, 1300);
     }, think);
   });
+
+  applyLock();
 
   // Etincelles
   const spark = document.querySelector(".spark");
